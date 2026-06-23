@@ -1,0 +1,51 @@
+# NovelOS 配置（轻量）。被 nvlib.load_config() 读取。
+# 改这里就能换模型/路径，不必动脚本。仅支持 key="值" 与 [节] 两种行（极简解析，无需第三方库）。
+
+[workspace]
+# 默认项目数据根（当前书）。可被 `nv use <目录>`(写指针) / `nv --project <目录>` /
+# NV_PROJECT 环境变量覆盖——一套工具链按书切换。
+root = "H:/小说"
+project = "H:/小说/新书-启迪魔导师"
+chapters_dir = "章节"
+settings_dir = "设定"
+tracking_dir = "追踪"
+outline_dir = "大纲"
+workspace_dir = "章节工作区"
+
+[models]
+# 群众/语感用 deepseek（便宜、中文好）；结构/报告可切 openai
+writer = "deepseek"
+reviewer = "deepseek"
+auditor = "deepseek"
+reporter = "openai"
+# VN 剧本(galgame等)：企划/大纲/正文都用 openai 最强模型主创，deepseek 退为中文润色专用。
+# openai 具体型号在 工具/.keys.env 的 OPENAI_MODEL（填你账户里最强的，如 gpt-4o 或更新）。
+vn_writer = "openai"
+polisher = "deepseek"
+
+[database]
+# 状态库现按书存于 <project>/.nv/（kg.db / novel_index.db），不再走这里；保留仅作说明。
+kg = ".nv/kg.db"
+index = ".nv/novel_index.db"
+
+[style]
+# 默认题材（仅当某书的 <project>/.nv/genre.txt 不存在时用作回退）。
+# 每本书的当前题材记在 <project>/.nv/genre.txt，由 `nv genre set <题材>` 写入。
+genre = "西方奇幻"
+
+[export]
+# 成稿导出 txt 的默认（被 export.py 读取，命令行参数可覆盖）。
+folder_suffix = "txt"    # 输出文件夹名 = 书名 + 该后缀（→ 我，启迪魔导师txt/）
+indent = "true"          # 段首全角缩进 　　（false 关）
+merge = "true"           # 同时出一份全本合订 txt（false 只出逐章）
+encoding = "utf8-bom"    # utf8-bom(Win记事本友好) / utf8 / gbk(老阅读器)
+
+[pace]
+# 节奏与钩子（治"太平/太均匀"）。被 pace.py / validate.py(pace 维度) 读取，可按书/题材调。
+# 大钩子（推动主线的大转折）节拍：每 min~max 章至少一个，超 max 章未推则报警。
+big_hook_min = "10"
+big_hook_max = "20"
+# 三档戏份的目标字数带（详略有度）：重场写足、常规适中、日常轻写快进快出。
+heavy_words = "3500-6000"
+normal_words = "2500-3500"
+light_words = "1500-2500"

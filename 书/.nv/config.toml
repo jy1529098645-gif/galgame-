@@ -1,0 +1,8 @@
+# 本书项目级配置（覆盖全局 工具/config.toml）。VN 用密节拍。
+[pace]
+big_hook_min = "4"
+big_hook_max = "8"
+
+[vn]
+# 起点场景ID（缺省取 共通线 最小编号）
+start = "共通线/01"

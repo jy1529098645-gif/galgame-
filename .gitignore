@@ -1,0 +1,15 @@
+# 密钥绝不提交（运行时由 server.py 从环境变量生成）
+工具/.keys.env
+.keys.env
+*.keys.env
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+
+# 工作室自动备份 / 运行时产物
+**/.backup/
+*.log
+工具/.current_project
+工具/.vn_last

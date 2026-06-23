@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# nv —— 小说工具链统一入口（多书：一套工具，数据按书切换）。
+# 工具家目录 TOOL_HOME 固定且所有书共用；项目数据根 PROJECT 可切换。
+# 切书：
+#   bash 工具/nv use H:/小说/新书-复盘      # 把当前项目指针指向某本书（持久）
+#   bash 工具/nv --project H:/某书 <命令>    # 单次作用于某书
+#   NV_PROJECT=H:/某书 bash 工具/nv <命令>   # 环境变量临时切
+#   bash 工具/nv where                       # 看当前 tool_home / project
+# 常用：
+#   bash 工具/nv start 莱 艾德 --at 81
+#   bash 工具/nv new --genre 东方玄幻 --premise "一句话" --title 书名
+set -euo pipefail
+
+export PATH="/c/Users/ZestYi/.local/bin:$PATH"
+export PYTHONUTF8=1
+
+TOOL_HOME="H:/小说/工具"          # 工具家目录（所有书共用；脚本/预设/prompts 都在这）
+DEFAULT_PROJECT="H:/小说"         # 默认项目（当前书）
+PTR="$TOOL_HOME/.current_project" # 当前项目指针（nv use 写入）
+
+# 解析项目根：--project > NV_PROJECT 环境变量 > 指针文件 > 默认
+PROJECT="$DEFAULT_PROJECT"
+[ -f "$PTR" ] && PROJECT="$(cat "$PTR" 2>/dev/null || echo "$DEFAULT_PROJECT")"
+[ -n "${NV_PROJECT:-}" ] && PROJECT="$NV_PROJECT"
+if [ "${1:-}" = "--project" ]; then PROJECT="$2"; shift 2; fi
+export NV_PROJECT="$PROJECT"
+
+cd "$TOOL_HOME"
+UV="uv run --with openai"
+cmd="${1:-help}"; shift || true
+
+case "$cmd" in
+  # ---- 多项目管理 ----
+  use)
+    [ -z "${1:-}" ] && { echo "用法：nv use <书目录>"; exit 1; }
+    [ -d "$1" ] || echo "⚠ 目录不存在（仍写入指针，nv new 后会创建）：$1"
+    echo "$1" > "$PTR"; echo "✅ 当前项目 → $1" ;;
+  where|current-project)
+    echo "tool_home = $TOOL_HOME"
+    echo "project   = $PROJECT"
+    echo "  (题材记于 $PROJECT/.nv/genre.txt；状态库在 $PROJECT/.nv/)" ;;
+  # ---- 写作回路 ----
+  inject)   $UV "$TOOL_HOME/kg.py" inject --characters "$@" ;;
+  ledger)   $UV "$TOOL_HOME/ledger.py" "$@" ;;
+  state)    $UV "$TOOL_HOME/ledger.py" "$@" ;;
+  foreshadow) $UV "$TOOL_HOME/ledger.py" foreshadow "$@" ;;
+  kg)       $UV "$TOOL_HOME/kg.py" "$@" ;;
+  sim)      $UV "$TOOL_HOME/swarm.py" "$@" ;;
+  council)  $UV "$TOOL_HOME/council.py" "$@" ;;
+  start)    bash "$TOOL_HOME/章节工作台.sh" "$@" ;;
+  board)    uv run --with flask "$TOOL_HOME/board.py" ;;
+  audit)    $UV "$TOOL_HOME/audit.py" run "$@" ;;
+  sweep)    $UV "$TOOL_HOME/audit.py" sweep "$@" ;;
+  archive)  $UV "$TOOL_HOME/audit.py" extract "$@" ;;
+  validate) $UV "$TOOL_HOME/validate.py" run "$@" ;;
+  diff)     $UV "$TOOL_HOME/apply.py" diff "$@" ;;
+  apply)    $UV "$TOOL_HOME/apply.py" apply "$@" ;;
+  reject)   $UV "$TOOL_HOME/apply.py" reject "$@" ;;
+  index)    $UV "$TOOL_HOME/indexdb.py" build "$@" ;;
+  issues)   $UV "$TOOL_HOME/indexdb.py" issues "$@" ;;
+  next)     $UV "$TOOL_HOME/nextstep.py" "$@" ;;
+  selftest) $UV "$TOOL_HOME/selftest.py" "$@" ;;     # 无LLM一键健康自检(防回归)
+  recap)    $UV "$TOOL_HOME/recap.py" "$@" ;;        # 角色重现前一屏回顾(防走形)
+  pace)     $UV "$TOOL_HOME/pace.py" "$@" ;;        # 节奏卡(详略有度)+大钩子节拍器
+  context)  $UV "$TOOL_HOME/context.py" "$@" ;;
+  interact) $UV "$TOOL_HOME/interact.py" "$@" ;;     # 角色互动卡：按关系等级×情况指导对话(card/pairs)
+  genre)    $UV "$TOOL_HOME/genre.py" "$@" ;;
+  trope)    $UV "$TOOL_HOME/tropes.py" "$@" ;;
+  name)     $UV "$TOOL_HOME/namegen.py" "$@" ;;       # 起名器：title/char/place 各给一批候选供挑
+  structure) sc="${1:-list}"; shift || true; $UV "$TOOL_HOME/tropes.py" "structure-$sc" "$@" ;;
+  new)      $UV "$TOOL_HOME/generator.py" "$@" ;;
+  vn)       uv run --with openai --with flask "$TOOL_HOME/vn.py" "$@" ;;   # galgame分支剧本：gen/serve/new/graph/validate/route/export
+  export|txt) $UV "$TOOL_HOME/export.py" "$@" ;;     # 成稿导出：Markdown 章节 → 可直接读的 txt（单独书名文件夹）
+  expand)   $UV "$TOOL_HOME/expand.py" "$@" ;;       # 给已有书增量加深世界/势力/群像/历史/伏笔
+  learn)    $UV "$TOOL_HOME/learn.py" "$@" ;;
+  review)   $UV "$TOOL_HOME/audit.py" style "$@" ;;
+  refine)   $UV "$TOOL_HOME/audit.py" all "$@" ;;
+  repcheck|repetition) $UV "$TOOL_HOME/repcheck.py" "$@" ;;   # 全书去重检测(无LLM·自动发现口头禅/意象·项目感知)
+  help|*)
+    echo "nv —— 一套工具，多本书（当前项目：$PROJECT）"
+    echo "  use <书目录> / --project <目录> / where    切换/查看当前项目"
+    echo "  start <角色...> [--at N] [--location 地]   章节工作台"
+    echo "  ledger inject --characters <角色...> --at <章次>"
+    echo "  foreshadow --at N ｜ inject <角色...> [--at N] ｜ kg build|graph|list|rel-set"
+    echo "  audit <章> [--type all|continuity|style] [--at N] ｜ validate [--at N] [章]"
+    echo "  sweep <起> <止> ｜ archive <章>"
+    echo "  diff <N> / apply <N> [--accept 类] / reject <N> --item ID"
+    echo "  index ｜ issues [list|ingest|set|stats] ｜ next ｜ context <N> --mode write|audit|revise"
+    echo "  pace card <N> / pace map    节奏卡(详略有度·小钩子)+大钩子节拍器(每10-20章)"
+    echo "  repcheck [起 止] [--top N]  全书去重检测(无LLM·自动发现口头禅/意象·章尾同质化·跨章撞句)"
+    echo "  selftest    一键健康自检(防回归)　｜　recap <角色> [--at N]   角色重现前一屏回顾(防走形)"
+    echo "  interact card <A> <B> [--scene --llm] / pairs <角色...> / log <A> <B> / brief <角色...>   角色互动(等级×情况)+内核+历史交互"
+    echo "  genre list|set|show|add ｜ trope list|show|pick ｜ structure list|show"
+    echo "  name title|char|place [--genre G --gender --role --premise --n N]   起名器(书名/角色名/地名势力名候选)"
+    echo "  new --genre <题材> --premise <一句话> [--length 长篇|中篇|短篇 --depth standard|deep|epic|saga …]   深生成开书"
+    echo "  vn gen --premise <一句话> [--setting 仙侠|科幻|废土|古风|现代都市|日漫校园|西幻 --heroines 莱,慧 --common N --per-route N]   LLM自动生成整本galgame剧本"
+    echo "  vn settings    列出可用世界背景层　｜  vn serve [--port 8771]   本地剧本工作室(浏览全流程+随时编辑保存+校验+LLM重写)"
+    echo "  vn new|graph|validate|route|export    脚手架/看图/校验/单线工作台/导出(网页+txt)"
+    echo "  export [--at N|--from A --to B] [--single|--no-merge] [--no-indent] [--title 书名] [--encoding utf8|utf8-bom|gbk]   成稿导出→可读txt(单独书名文件夹)"
+    echo "  expand <世界|势力|历史|群像|内核|地理|伏笔|谜团> [--n N --note …]   给已有书增量加深(内核=补人物深度)"
+    echo "  learn distill <数据/拆文路径> --genre <题材>"
+    echo "  sim / council / board"
+    echo "例：bash 工具/nv use H:/小说/新书-复盘 && bash 工具/nv start 主角 --at 1"
+    ;;
+esac
